@@ -1,0 +1,23 @@
+# Local links / environments (recreate with scripts/link_engine_turin.*)
+/.agents
+/.claude/skills
+/.venv/
+drafts/current
+
+# Python / tool caches
+__pycache__/
+*.pyc
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# Local scratch material
+/scratch/
+
+# Draft run outputs and local diagnostics (turin.main writes to <draft>/results/)
+*.diff
+*.log
+drafts/*/results/
+drafts/*/out/
+drafts/*/exploration/
+drafts/*/diagnostics/

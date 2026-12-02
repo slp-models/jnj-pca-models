@@ -1,0 +1,7 @@
+#!/bin/sh
+name="$1"
+mkdir -p "drafts/$name"
+rm -f drafts/current
+ln -s "$name" drafts/current
+
+

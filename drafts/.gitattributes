@@ -1,0 +1,6 @@
+# Keep draft workflow files LF in the working tree on every platform, so edits
+# by scripts and agents match the committed text and core.autocrlf does not
+# rewrite line endings.
+*.md   text eol=lf
+*.py   text eol=lf
+*.diff text eol=lf
