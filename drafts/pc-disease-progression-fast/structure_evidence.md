@@ -1662,6 +1662,8 @@ Partly superseded by SE-030 (additive class priors withdrawn, taxane rates untie
   `MET_V020` matches the KB.
 - **Status:** Saved in design.proposed.md; diff in design.init.diff. Not approval
   and not an implementation update.
+- **Later changes:** SE-072 (2026-12-03) replaced Gompertz `Grows` with first-order
+  growth and removed the `growth_capacity` bounds; positive starts are retained.
 
 
 
@@ -2175,6 +2177,7 @@ Partly superseded by SE-030 (additive class priors withdrawn, taxane rates untie
 - **Checked:** the capacity bounds and seed condition are unit-invariant (SE-058); a
   distant seed below `D_detection` is below the 10 mm diameter in the RECIST readout.
 - **Status:** Saved in design.proposed.md; diff in design.req22.diff.
+- **Later changes:** The capacity bounds and seed condition were superseded by SE-072.
 
 
 ### SE-066 — Fixes from the final consistency and citation reviews
@@ -2267,6 +2270,8 @@ Partly superseded by SE-030 (additive class priors withdrawn, taxane rates untie
 - **Verification:** In code: exactly the four dissemination macros removed, all other
   macros identical; priors in use 0.8, 0.9 and 0.95; tables uniform.
 - **Status:** Saved in design.proposed.md; diff in design.nodiss.diff. Not approval.
+- **Later changes:** With first-order growth (SE-072), distant burden has no ceiling
+  and no capacity is needed to reach `D_detection`.
 
 
 ### SE-069 — Treatment contexts and stage handoffs removed from the design
@@ -2340,3 +2345,77 @@ Partly superseded by SE-030 (additive class priors withdrawn, taxane rates untie
   describe circulating cycle averages, not infusion peaks or tissue exposure. They are PK
   anchors, not biological evidence, so the KB-only evidence rule is not affected.
 - **Status:** Implementation only; design.approved.md unchanged.
+
+
+### SE-072 — First-order tumor growth replaces Gompertz Grows (Requirement 25)
+
+- **Decision (user, 2026-12-03):** Replace the kernel's Gompertz `Grows` with
+  first-order self-renewal, `Creates(X, X, ...)`, for all twelve tumor populations.
+  This reverses SE-045's choice of growth law (option A) and adopts its alternative
+  (B), exponential growth with burden inhibition only. SE-045's other decision is
+  retained: every population starts above zero at both locations, with distant burden
+  an occult seed below `D_detection`.
+- **Reason (2026-12-02 fit):** The Gompertz ceiling `K = (1 + growth_capacity) x` the
+  starting value capped each population near its starting size. The kernel initializes
+  `growth_capacity` near exp(-3), about 0.05, so `K` is about 1.05 times the starting
+  value. With `unit_mode = "disabled"` the kernel ignores the authored 0.01 to 1e6
+  bounds, which return only as soft constraints, and the capacities stayed near their
+  initial values. No distant seed reached `D_detection`, so every detection-gated stage
+  was empty: in fit member 4's selected checkpoint, 298 of 794 targets had no eligible
+  patients. The optimizer also stalled in that fit for a separate numerical reason,
+  exploding gradients at `rtol` 1e-2 (fixed in `config.toml`), which this decision
+  does not address.
+- **Kernel behavior relied on** (`engine-turin/src/turin/core.py`):
+  - `Creates(inputs, outputs)` is `Transforms([], inputs, outputs)`. With X as both
+    catalyst and product, the rate is the alias x sigmoid(`growth_bias` + weighted
+    inputs) x X, with no ceiling.
+  - `Grows(X)` is the same rule with an extra catalyst `gompertz(X)`, so the change
+    removes only the Gompertz term. Names, rate aliases, the shared `growth_bias`,
+    modulators, activity priors and structural flags are unchanged.
+  - `Transforms` requires reactants to be disjoint from catalysts and from products,
+    but allows a catalyst that is also a product (`Grows` itself relies on this).
+  - The kernel still generates a `growth_capacity` parameter for every state. No
+    reaction uses it now, so it has no effect on simulation.
+- **Evidence:** No new KB evidence. The KB has no carrying-capacity data. Its growth
+  evidence is an exponential two-phase PSA model (`END_E022`, Moderate, associative),
+  which first-order growth matches at low burden; as SE-045 noted, it does not decide
+  between growth laws. Occult positivity (`metastasis:MET_V020`, Low) is unchanged.
+- **Consequences:**
+  - Location-specific burden inhibition is now the only crowding mechanism. It keeps
+    both roles that SE-045 described: it limits growth and makes the six populations
+    at a location compete.
+  - A distant seed reaches `D_detection` once its net growth per cell, integrated over
+    the untreated stage, exceeds ln(`D_detection` / seed), about 4.6 for a 0.01-gigacell
+    seed. No capacity has to be fitted as well.
+  - Growth rate and capacity are no longer confounded, but the rate aliases,
+    `growth_bias`, the modulator weights and the starting values still are
+    (Requirement 22d).
+  - No hard ceiling remains. Untreated burden is bounded only if a fitted burden weight
+    is negative enough for growth per cell to fall below death per cell (Requirement
+    25c). Whether an upper-burden soft constraint is needed is to be decided after the
+    first fit.
+- **Applied (design):** the twelve growth macros and their comment; the twelve
+  `growth_capacity` declarations removed; the Crowding assumption; Requirements 14, 22
+  and 24 (e(6) removed); new Requirement 25; question 1's Decision line; the revision
+  note. Requirement 21's wording changed from "growth ceiling" to "the burden at which
+  growth saturates".
+- **Applied (implementation, 2026-12-03):** `model/reactions.py` (twelve `Grows` to
+  `Creates(X, X, ...)`, twelve `growth_capacity` declarations and the `Grows` import
+  removed) and `model/heuristics.py` (`C7_ceiling_log_margin` and `_Ceiling` removed;
+  the `growth_capacity` bound terms drop out because `_AuthoredBounds` builds them
+  from the declarations). `explore_dynamics.py` and `EXPLORATION.md`, which no longer
+  ran, were deleted.
+- **Superseded:** SE-045's growth law and its `growth_capacity` bounds update; the
+  capacity bounds and seed condition confirmed in SE-065; SE-068's statements that
+  distant burden cannot exceed (1 + `growth_capacity`) x seed and that the capacity
+  bounds are the only route to `D_detection`; the `growth_capacity` bounds in SE-038's
+  later-changes note.
+- **JNJ-6143:** Unchanged.
+- **Verification:** The model constructs. A one-iteration test fit on the scratch
+  copy (4 sampled patients, seed 7) ran: all four patients were detected and only 4 of
+  794 targets had no eligible patients, all KEYNOTE-921. At the kernel's starting
+  values, growth is too fast: 52% of patients were undetected at day 365 against a
+  target of at least 90% (Requirement 25c). This test does not show that the model can
+  be fitted.
+- **Status:** Design approved by the user on 2026-12-03, after review of Requirements
+  10 and 21 to 25. Implementation applied.

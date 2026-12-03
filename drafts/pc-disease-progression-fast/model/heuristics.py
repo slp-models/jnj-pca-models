@@ -21,7 +21,8 @@ Requirement 24 section. The building blocks used in the table follow it:
   _Gate(kind, stage, ...)                a gate margin and its smooth admission indicator.
   _Shortfall(gate, fraction)             mean margin shortfall of the top `fraction` of
         included patients (linear, so its gradient does not vanish far from the gate).
-  _Ceiling, _Independence, _GrowthFeasibility   Requirement 24e(6), 24e(7), 24f(6).
+  _Independence, _GrowthFeasibility   Requirement 24e(7), 24f(6). (24e(6), the distant
+        Gompertz ceiling, was removed with the growth law, 2026-12-03.)
 
 Per-patient values are bounded patient by patient (the kernel weight-averages violations);
 pooled values give every patient the same population value. Patients with nothing to score
@@ -72,7 +73,6 @@ INF = math.inf
 # Heuristics dropped from the data-only pipeline: it has no metastasis to score.
 METASTASIS_HEURISTICS = frozenset({
     # Stage-free distant-disease terms
-    "C7_ceiling_log_margin",
     "C2_distant_seed_log",
     # On untreated_to_metastatic (inert once it is pruned)
     "C1_net_regrowth_untreated",
@@ -391,30 +391,6 @@ class _Shortfall:
         return ((ws * shortfall[order]).sum() / ws.sum().clamp_min(1e-300)).expand_as(weights)
 
 
-class _Ceiling(_PatientValue):
-    """24e(6): min over distant populations of log(growth_capacity / required growth_capacity).
-
-    (1 + gc) x seed >= headroom x D_detection, scored as log(gc) - log(headroom x D / seed - 1)
-    >= 0 so its slope in the fitted log(gc) is 1. Scored as log((1 + gc) x seed), the slope
-    would be gc / (1 + gc), about 0.05 at the kernel's initialization, because the kernel
-    ceiling is K = (1 + gc) x Y0. A seed that already meets the condition passes with margin.
-    """
-
-    def __init__(self, D_detection, headroom):
-        self.D_detection, self.headroom = float(D_detection), float(headroom)
-
-    def Compute(self, universe, traj_set, temperature_state, parameter_values):
-        Y0, names = universe.pop.GetY0(), universe.pop.ic_decoder.state_names
-        margins = []
-        for phenotype in PHENOTYPES:
-            state = f"tumor.distant_{phenotype}"
-            capacity = parameter_values[f"growth_capacity_{state}"][:, 0]
-            required = self.headroom * self.D_detection / Y0[:, names.index(state)].clamp_min(1e-300) - 1.0
-            margin = capacity.clamp_min(1e-300).log() - required.clamp_min(1e-300).log()
-            margins.append(torch.where(required > 0, margin, torch.full_like(margin, 10.0)))
-        return torch.stack(margins, -1).min(-1).values, torch.ones(len(Y0), dtype=torch.bool)
-
-
 class _Independence(_PatientValue):
     """24e(7): max over locations and phenotypes of |phenotype BindHi share - location BindHi share|."""
 
@@ -463,7 +439,6 @@ def _Rows():
         ("C4_AdDep_shrinks_on_ADT",                -INF,          _Pooled(_Measure(adt, AdDep, "log_change")),                       0.0),
         ("C4_ArReact_share_rises_on_ADT",          0.0,           _Pooled(_Measure(adt, "ArReact_fraction", "log_change")),          INF),
         ("C4_ArReact_share_rises_on_enzalutamide", 0.0,           _Pooled(_Measure(arpi, "ArReact_fraction", "log_change")),         INF),
-        ("C7_ceiling_log_margin",                  0.0,           _Ceiling(D, headroom=10.0),                                        INF),
         ("C8_baseline_independence",               0.0,           _Independence(),                                                   0.02),
         # 24e(5) Composition (Requirements 23b and 13d)
         ("ArReact_share_mean_mhspc_entry",         0.0,           _Pooled(_Measure("mhspc_ADT", "ArReact_fraction", "at", at=0.0)),  0.10),
