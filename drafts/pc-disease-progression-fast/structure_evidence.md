@@ -2480,3 +2480,76 @@ Partly superseded by SE-030 (additive class priors withdrawn, taxane rates untie
 - **JNJ-6143:** Unchanged.
 - **Status:** Design revised and approved by the user on 2026-12-03 (Requirement 24a and
   24g, the Cancer_hazard_score readout row, and a revision note). Implementation applied.
+
+
+### SE-074 — Castration resistance guided by AR-signal and resistant-growth soft constraints; PSA-progression targets censor deaths (Requirement 24c(7), 24e(8); readouts)
+
+- **Decisions (user, 2026-12-03):**
+  1. Score the AR-signal-on-ADT soft constraint (Requirement 24c(7)) in logit space:
+     the pooled mean of each patient's mean logit(AR_signal) after day 84 of
+     `mhspc_ADT`, at most logit(0.35) = -0.619.
+  2. Add Requirement 24e(8): per patient, the log change of ArReact plus ArIndiff
+     burden (both locations) over `mhspc_ADT` is at least 0 (convention, from the
+     design principle that resistance arises by selection).
+  3. Compare time-to-PSA-progression targets with a death-censored PSA-progression-free
+     fraction instead of a progression-or-death form (a clarification of the readouts).
+- **Diagnosis (10-patient, 200-iteration test fit after SE-073, iteration 190):**
+  - Patients reached every stage (10 of 10 detected, 5 castration-resistant) and the
+    gate timing was close to PEACE-1 (40% castration-resistant by day 365 of
+    `ADT_to_mCRPC`, against about 50% CR-free at 1 year in the PEACE-1 ADT arm), so no
+    timing target was added.
+  - The mechanism was wrong: 3 of 5 castration-resistant patients crossed the gate with
+    AdDep cells 73% to 99% of burden; AdDep burden did not shrink over four years of ADT
+    in 5 of 10 patients (log change -0.1 to +1.4); resistant burden fell in 5 of 10.
+  - Cause: on ADT, systemic androgen was castrate (median 0.005 nmol/L) but
+    `Local_androgen` rose about 150-fold (0.012 to 1.84), because intratumoral androgen
+    support scales with total burden; with `K_signal` fitted to 0.018, AR_signal stayed at
+    0.99. The linear A7 bound had a slope of about 0.005 there, d(signal)/d(drive) =
+    K / (K + drive)^2, so it could not pull the signal down (penalty 6.2e5).
+- **Why these forms:** logit(AR_signal) = log(AR_sensitive_drive / K_signal), whose slope
+  does not vanish when the signal saturates; a mean of logits is a slightly different
+  statistic of the same 0.35 convention. The resistant-growth bound acts on every
+  detected patient, where the PSA-based gate terms (24f) act only near the gate.
+- **Alternatives considered:** a timing target for the gate (fraction castration-resistant
+  by day 365; not needed, timing already near PEACE-1); a bound on the AdDep share at the
+  castration-resistance event (held in reserve: it overlaps the mCRPC-entry composition
+  targets and may be unnecessary once ADT suppresses AdDep).
+- **Open design question:** intratumoral androgen production scales with total burden and
+  has no ceiling; with first-order growth (SE-072), large tumors can override castration
+  for every population alike. Intracrine androgen synthesis is a recognized CRPC
+  mechanism, but here it is not selective. If the logit A7 bound cannot contain it, a
+  saturating form may be needed (a design change, not decided).
+- **PSA-progression death policy:**
+  - Traced from the KEYNOTE-921 target times of 3.06 and 0.019 days, which looked wrong.
+    They are correct: the source medians are 7.0 and 6.9 months (213.06 and 210.02 days;
+    pca-science R00786 and R00785, KEYNOTE-921 final analysis, PMID 40043230), and
+    `build_constraints.py` moves times after the 210-day docetaxel block to the
+    continuation stage minus 210 days. The continuation stages carry arm readouts forward.
+  - The real problem: `PSA_PFS_survival` was OS x (1 - PSA progressed), counting deaths as
+    events, while every source record for these targets (LATITUDE R00343 and R00344,
+    PREVAIL R00604 and R00605, KEYNOTE-921) says time to PSA progression censors deaths.
+    With constant hazard, OS at the KEYNOTE-921 placebo median is about 0.77, so the fit
+    only had to progress about 35% of patients by the median instead of 50%.
+- **Applied (design, approved 2026-12-03):** Requirement 24c(7) scoring and new 24e(8),
+  their review-status note and a revision note; a sentence on the death policy below the
+  readout table and a revision note.
+- **Applied (implementation):** `model/heuristics.py`: a `logit_mean` measure,
+  `A7_ar_signal_on_ADT_logit`, `C9_resistant_grows_on_ADT`. `model/custom.py`: a
+  `PSA_PF` channel (1 - PSA progressed), kept beside `PSA_PFS_survival`.
+  `build_constraints.py` maps `PSA_progression` to `PSA_PF`; the source table
+  `data/targets.csv` was copied from the earlier workspace (untracked, confidential), and
+  the rebuild changed only the Analyte of the six PSA-progression rows in the training
+  table (the reachable tables have none), so the source reproduces the existing tables.
+- **Verification (evaluation on the iteration-190 checkpoint, no fit):** the model
+  constructs; gradients are finite; A7 (logit) is 4.92 with a penalty of 5.5e6 (6.2e5
+  before); C9 matches the per-patient diagnostic values (5 of 10 below 0, penalty
+  4.1e5). The six `PSA_PF` targets load with eligible patients and show PSA progression
+  far too slow: the progression-free fraction at the trial medians is 1.00 for KEYNOTE-921
+  and PREVAIL placebo, 0.91 for PREVAIL enzalutamide, 0.94 for LATITUDE placebo and 0.62
+  for LATITUDE abiraterone (target 0.5); each contributes at most about 1e4 to a loss of
+  1.4e7. A 200-iteration test with these changes was started; its results are not
+  recorded here.
+- **Not checked:** the two PREVAIL rows are `validation` in the source but appear in the
+  training loss; whether the kernel reads the Status column is unverified.
+- **JNJ-6143:** Unchanged.
+- **Status:** Design revisions approved by the user on 2026-12-03. Implementation applied.
