@@ -11,6 +11,8 @@ treatment arm and carry across the continuation stages in CONTINUATION_STAGES, s
 two-stage arm reads as one arm from randomization.
 """
 
+import math
+
 import torch
 
 from turin import (
@@ -43,6 +45,9 @@ BACKGROUND_HAZARD = 0.0             # h_bg, 1/day
 
 
 CANCER_HAZARD_MAX = 0.01            # y_max of Cancer_hazard_score, 1/day
+
+
+CANCER_HAZARD_START = 1e-4          # starting Cancer_hazard_score at zero inputs, 1/day (24g)
 
 
 BURDEN_FLOOR = 1e-9                 # gigacell; keeps log(burden) defined at zero burden
@@ -322,6 +327,13 @@ class ClinicalReadouts(PostSimulationTransform):
             0.0,
             CANCER_HAZARD_MAX,
         )
+        # Start the score low (design exception to Requirement 24a, 2026-12-03): with the
+        # default bias near 0 the score starts mid-range, about 4e-3/day, and the fit lowered
+        # it by shrinking tumors faster than the readout could move. Fitted values from a
+        # checkpoint replace this.
+        with torch.no_grad():
+            self.map_endpoints["cancer_hazard"]["endpoint"].nn.linear.bias.fill_(
+                math.log(CANCER_HAZARD_START / (CANCER_HAZARD_MAX - CANCER_HAZARD_START)))
 
     def GetOutputNames(self):
         return list(self.output_names)

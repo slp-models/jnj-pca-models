@@ -459,8 +459,10 @@ def _Rows():
         ("M2_progression_proxy_mcrpc_ADT_enza",    0.0,           _Shortfall(Gate("progression", "mcrpc_ADT_enza", use_all_times=True,
                                                                                   t_max=s["arpi_max_days"]), 0.5),                   0.0),
         ("T1_growth_feasibility",                  0.0,           _GrowthFeasibility(untreated, 365.25, s["untreated_max_days"], D), INF),
-        # 24g Hazard start
-        ("G_cancer_hazard_start",                  0.0,           _Measure("entry", "Cancer_hazard_score", "first"),                 1e-4),
+        # 24g Hazard start, scored in log space (24b): a linear penalty on a ~1e-3 hazard was
+        # negligible against the other terms and left survival to be fixed by shrinking tumors.
+        ("G_cancer_hazard_start_log",              -INF,          _Measure("entry", "Cancer_hazard_score", "first", log=True,
+                                                                           fallback=math.log(1e-5)),                                 math.log(1e-4)),
         # 24h Parameters (Requirements 9 and 12a; authored bounds follow)
         ("Taxane_rate_log_spread",                 0.0,           _LogSpread(TAXANE_RATES),                                          0.1),
         ("Recognition_checkpoint_correlation",     0.0,           _Correlation("tumor.recognition", "tumor.checkpoint_brake"),       1.0),

@@ -2419,3 +2419,64 @@ Partly superseded by SE-030 (additive class priors withdrawn, taxane rates untie
   be fitted.
 - **Status:** Design approved by the user on 2026-12-03, after review of Requirements
   10 and 21 to 25. Implementation applied.
+
+
+### SE-073 — Hazard readout starts low; hazard-start constraint scored in log space (Requirement 24a, 24g)
+
+- **Decision (user, 2026-12-03):** Start the learned `Cancer_hazard_score` readout at
+  1e-4 per day at zero inputs, the bound in Requirement 24g, instead of mid-range. This
+  is a stated exception to the default-sampler start (Requirement 24a). Score the
+  hazard-start soft constraint as log(score) at most log(1e-4) instead of linearly
+  (Requirement 24g, following the log-space rule in 24b).
+- **Diagnosis (10-patient, 20-iteration test fits after SE-072):**
+  - Distant detection fell from 5 of 10 patients at the start to 1 of 10 by iteration
+    20, and untreated net growth fell from 1.3e-3 to 2.4e-4 per day, below its target
+    band. No patient reached castration resistance, so 54 targets had no eligible
+    patients.
+  - A per-term gradient attribution (one backward pass per loss group; the groups summed
+    to the full gradient within 6e-10) showed the OS targets dominating: gradient norm
+    3.3e8 of 3.7e8 at iteration 0, pushing growth rates and `growth_bias` down and
+    `basal_loss` up. The detection heuristics pushed the opposite way with about a
+    quarter of that force.
+  - The hazard was high before any tumor was large: the ungated score was 4.3e-3 per day
+    at `entry` with 0.23 gigacell of burden, and predicted OS averaged 0.38 against 0.89
+    observed.
+  - The linear hazard-start penalty was negligible: a 4.2e-3 violation times the 1e6
+    weight is about 4e3, in a loss of about 1.4e8.
+- **Why log scoring alone did not help:** With log scoring the term contributed 3.8e6,
+  but the fit barely changed (detection again fell to 1 of 10). Adam moves each
+  parameter by at most about the learning rate (0.01) per iteration, whatever the size of
+  its gradient, so a larger term changes direction, not speed. Moving the readout's bias
+  from near 0 to about -4.6 takes roughly 460 iterations, while the growth and death
+  parameters move just as fast in the meantime.
+- **Ruled out:** gradient clipping. With `grad_clip` raised from 100 to 1e9, the loss
+  path, parameter movement and detection were essentially unchanged. Of 14,405 gradient
+  entries, 13,542 are exactly zero (structure the design does not let the fit learn); the
+  863 nonzero ones moved at the full learning rate in both runs. The default
+  `grad_clip` stays.
+- **Kernel behavior relied on** (`engine-turin/src/turin/core.py`):
+  - The readout is a `TrainedTransform`: score = y_min + (y_max - y_min) x
+    sigmoid(b + sum of positive weights x log1p-normalized inputs), a single linear layer
+    with default PyTorch initialization (bias near 0).
+  - `Problem.SampleUniverse` rebuilds the post-simulation transforms from their factory,
+    so a value set in the transform's constructor applies to every freshly sampled
+    universe; a checkpoint's fitted values replace it.
+- **Implementation:** `model/custom.py` sets the `cancer_hazard` endpoint's bias to
+  logit(1e-4 / 0.01), about -4.595, after the endpoint is created (new constant
+  `CANCER_HAZARD_START`). Inputs are positive and weights are sign-constrained positive,
+  so the starting score at `entry` is slightly above 1e-4 (1.2e-4 per day in the test).
+  `model/heuristics.py` replaces `G_cancer_hazard_start` with
+  `G_cancer_hazard_start_log` (bounds -inf to log(1e-4), in-band fallback log(1e-5)).
+- **Evidence:** None; 1e-4 per day is the existing Requirement 24g convention, not a KB
+  value. The hazard cap y_max = 0.01 per day (SE-059) is unchanged.
+- **Verification (same test, low start):** the loss fell from 9.7e7 to 2.1e7 without the
+  earlier jumps. At iteration 20 all 10 patients were detected, 5 reached mCRPC and the
+  post-ARPI stage, 1 reached KEYNOTE-921, and no target lacked eligible patients.
+  Predicted OS at iteration 0 averaged 0.89 against 0.89 observed. Untreated net growth
+  was 5.5e-3 per day, in band. Early growth was still too fast: 42% undetected at day
+  365 against a target of at least 90% (Requirement 25c). The remaining loss was mostly
+  endocrine and PSA heuristics and the `AR_gain` and `PSA_clearance_rate` bound terms,
+  which barely moved in 20 iterations.
+- **JNJ-6143:** Unchanged.
+- **Status:** Design revised and approved by the user on 2026-12-03 (Requirement 24a and
+  24g, the Cancer_hazard_score readout row, and a revision note). Implementation applied.
