@@ -13,7 +13,8 @@ Requirement 24 section. The building blocks used in the table follow it:
         "at" (a reported time), "first", "last", "max", "min", "mean" (over a window
         after..until), "change" (last - first), "log_change" (log(last / first), channel may
         be a list of states that are summed), "nadir_log10" (log10(min until / start)),
-        "ratio_log" (log(first value after / start)); optional log of the result.
+        "ratio_log" (log(first value after / start)), "logit_mean" (mean of logit(value) over a
+        window, for a share in (0, 1) that may saturate); optional log of the result.
   _Pooled(value)                         weighted mean of a per-patient value over the
         patients that have one (an in-band fallback when none do).
   _Param, _LogSpread, _Correlation       parameter values, within-patient spread of logs,
@@ -244,6 +245,9 @@ class _Measure(_PatientValue):
             value, has = _Reduce(X, valid & torch.isclose(times, torch.tensor(float(self.at), dtype=times.dtype)), "first")
         elif m in ("first", "last", "max", "min", "mean"):
             value, has = _Reduce(X, valid & (times >= self.after) & (times <= self.until), m)
+        elif m == "logit_mean":
+            p = X.clamp(1e-12, 1.0 - 1e-12)
+            value, has = _Reduce(p.log() - (-p).log1p(), valid & (times >= self.after) & (times <= self.until), "mean")
         elif m in ("change", "log_change"):
             first, has_first = _Reduce(X, valid, "first")
             last, has_last = _Reduce(X, valid, "last")
@@ -412,6 +416,7 @@ def _Rows():
     D, Tc, checks = s["D_detection_gigacell"], s["T_c_nmol_per_L"], s["psa_check_days"]
     untreated, adt, arpi = "untreated_to_metastatic", "ADT_to_mCRPC", "prior_ARPI_to_progression"
     AdDep = [f"tumor.{l}_AdDep_{a}" for l in LOCATIONS for a in AVAILABILITIES]
+    resistant = [f"tumor.{l}_{g}_{a}" for l in LOCATIONS for g in ("ArReact", "ArIndiff") for a in AVAILABILITIES]
 
     def Gate(kind, stage, **options):
         return _Gate(kind, stage, D_detection=D, T_c=Tc, check_days=checks, **options)
@@ -428,7 +433,10 @@ def _Rows():
         ("A3_castrate_on_ADT",                     0.0,           _Measure(adt, "systemic.Androgen", "max", after=84.0),             Tc),
         ("A6_psa_nadir_log10_ratio",               -2.7,          _Pooled(_Measure("mhspc_ADT", "systemic.PSA_tumor", "nadir_log10",  # END_EV059
                                                                                    until=365.0, fallback=-2.2), fallback=-2.2),      -1.7),
-        ("A7_ar_signal_on_ADT",                    0.0,           _Pooled(_Measure("mhspc_ADT", "tumor.AR_signal", "mean", after=84.0)), 0.35),
+        # A7 in logit space (24c(7), 2026-12-03): logit(AR_signal) = log(drive / K_signal) keeps its
+        # slope when the signal saturates; scored linearly the slope was about 0.005 at 0.99.
+        ("A7_ar_signal_on_ADT_logit",              -INF,          _Pooled(_Measure("mhspc_ADT", "tumor.AR_signal", "logit_mean", after=84.0)),
+                                                                                                                                     math.log(0.35 / 0.65)),
         # 24e Tumor
         ("C1_net_regrowth_untreated",              6.76e-4,       _Pooled(_Measure(untreated, "Net_regrowth_rate", "mean"),
                                                                           fallback=(6.76e-4 + 8.32e-3) / 2),                         8.32e-3),
@@ -440,6 +448,8 @@ def _Rows():
         ("C4_ArReact_share_rises_on_ADT",          0.0,           _Pooled(_Measure(adt, "ArReact_fraction", "log_change")),          INF),
         ("C4_ArReact_share_rises_on_enzalutamide", 0.0,           _Pooled(_Measure(arpi, "ArReact_fraction", "log_change")),         INF),
         ("C8_baseline_independence",               0.0,           _Independence(),                                                   0.02),
+        # 24e(8): resistant (ArReact + ArIndiff) burden grows over ADT alone, per patient.
+        ("C9_resistant_grows_on_ADT",              0.0,           _Measure("mhspc_ADT", resistant, "log_change"),                    INF),
         # 24e(5) Composition (Requirements 23b and 13d)
         ("ArReact_share_mean_mhspc_entry",         0.0,           _Pooled(_Measure("mhspc_ADT", "ArReact_fraction", "at", at=0.0)),  0.10),
         ("ArIndiff_share_mean_mcrpc_entry",        0.03,          _Pooled(_Measure("mcrpc_ADT", "ArIndiff_fraction", "at", at=0.0),

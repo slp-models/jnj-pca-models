@@ -101,6 +101,7 @@ CLINICAL_ENDPOINTS = [
     "CR_free",
     "CRFS_survival",
     "PSA_PFS_survival",
+    "PSA_PF",
     "PSA50_response",
     "PSA90_response",
     "PSA_below_0_2",
@@ -311,6 +312,7 @@ class ClinicalReadouts(PostSimulationTransform):
         "CR_free",
         "CRFS_survival",
         "PSA_PFS_survival",
+        "PSA_PF",
     ]
 
     def __init__(self, D_detection, T_c, confirm_days, visit_days):
@@ -394,12 +396,15 @@ class ClinicalReadouts(PostSimulationTransform):
         }
         psa = self._PSAReadouts(out, prior, carry)
         channels.update(psa)
-        # Event-free survival forms: CR_free censors death; the *_survival forms count death.
+        # Event-free survival forms: CR_free and PSA_PF censor death; the *_survival forms count
+        # death. Trial time-to-PSA-progression targets censor deaths, so they use PSA_PF.
         cr_free = 1.0 - psa["Castration_resistant"]
+        psa_pf = 1.0 - psa["PSA_progressed"]
         channels.update({
             "CR_free": cr_free,
             "CRFS_survival": os_survival * cr_free,
-            "PSA_PFS_survival": os_survival * (1.0 - psa["PSA_progressed"]),
+            "PSA_PF": psa_pf,
+            "PSA_PFS_survival": os_survival * psa_pf,
         })
         result = self._AppendChannels(out, channels, i_final)
         result.sim_time = traj.sim_time

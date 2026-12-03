@@ -62,7 +62,7 @@ CHANNELS = {
     "OS": "OS_survival",
     "MFS": "MFS_survival",
     "distant_metastasis": "DM_free",                 # death censored
-    "PSA_progression": "PSA_PFS_survival",
+    "PSA_progression": "PSA_PF",                     # time to PSA progression: death censored
     "PSA": "systemic.PSA_tumor",
     "PSA_below_0_2": "PSA_below_0_2",
 }

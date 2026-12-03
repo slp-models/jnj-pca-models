@@ -498,9 +498,9 @@ EMBARK,embark_leuprolide,systemic.PSA_tumor,0.0,358,Median,,5.5,,,,PSA,baseline,
 KB,mcrpc_ADT,ArReact_positive_log,0.0,444,Binomial,48.9,,,,,AR_amplification_mCRPC,prevalence,active,prostate_cs_kb,E015;PMID:31061129
 KB,mhspc_ADT,ArReact_positive_log,0.0,424,Binomial,4.0,,,,,AR_amplification_mHSPC,prevalence,active,prostate_cs_kb,E016;PMID:32220891
 KEYNOTE-921,k921_ADT,OS_survival,368.3125,515,Mean,0.5,,,,,OS,survival_median,active,pca-science,R00749
-KEYNOTE-921,k921_ADT,PSA_PFS_survival,3.0625,515,Mean,0.5,,,,,PSA_progression,survival_median,active,pca-science,R00786
+KEYNOTE-921,k921_ADT,PSA_PF,3.0625,515,Mean,0.5,,,,,PSA_progression,survival_median,active,pca-science,R00786
 KEYNOTE-921,k921_ADT_PD1,OS_survival,386.575,515,Mean,0.5,,,,,OS,survival_median,active,pca-science,R00748
-KEYNOTE-921,k921_ADT_PD1,PSA_PFS_survival,0.01875,515,Mean,0.5,,,,,PSA_progression,survival_median,active,pca-science,R00785
+KEYNOTE-921,k921_ADT_PD1,PSA_PF,0.01875,515,Mean,0.5,,,,,PSA_progression,survival_median,active,pca-science,R00785
 LATITUDE,mhspc_ADT,OS_survival,0.0,602,Mean,1.0,,,,,OS,survival_curve,validation,manual,Constraints!719
 LATITUDE,mhspc_ADT,OS_survival,30.4375,602,Mean,1.0,,,,,OS,survival_curve,active,manual,Constraints!720
 LATITUDE,mhspc_ADT,OS_survival,60.875,602,Mean,1.0,,,,,OS,survival_curve,active,manual,Constraints!721
@@ -545,9 +545,9 @@ LATITUDE,mhspc_ADT,OS_survival,1187.0625,57,Mean,0.436,,,,,OS,survival_curve,act
 LATITUDE,mhspc_ADT,OS_survival,1217.5,57,Mean,0.436,,,,,OS,survival_curve,active,manual,Constraints!759
 LATITUDE,mhspc_ADT,OS_survival,1247.9375,57,Mean,0.436,,,,,OS,survival_curve,active,manual,Constraints!760
 LATITUDE,mhspc_ADT,OS_survival,1278.375,2,Mean,0.436,,,,,OS,survival_curve,active,manual,Constraints!761
-LATITUDE,mhspc_ADT,PSA_PFS_survival,226.150625,602,Mean,0.5,,,,,PSA_progression,survival_median,active,pca-science,R00344
+LATITUDE,mhspc_ADT,PSA_PF,226.150625,602,Mean,0.5,,,,,PSA_progression,survival_median,active,pca-science,R00344
 LATITUDE,mhspc_ADT_abi,OS_survival,0.0,597,Mean,1.0,,,,,OS,survival_curve,validation,manual,Constraints!676
-LATITUDE,mhspc_ADT_abi,PSA_PFS_survival,1013.873125,597,Mean,0.5,,,,,PSA_progression,survival_median,active,pca-science,R00343
+LATITUDE,mhspc_ADT_abi,PSA_PF,1013.873125,597,Mean,0.5,,,,,PSA_progression,survival_median,active,pca-science,R00343
 PEACE-1,peace1_ADT,CRFS_survival,26.1875,296,Mean,0.958,,,,,castration_resistance,survival_curve,active,manual,Constraints!1724
 PEACE-1,peace1_ADT,CRFS_survival,56.625,296,Mean,0.913,,,,,castration_resistance,survival_curve,active,manual,Constraints!1725
 PEACE-1,peace1_ADT,CRFS_survival,87.0625,296,Mean,0.887,,,,,castration_resistance,survival_curve,active,manual,Constraints!1726
@@ -767,7 +767,7 @@ PREVAIL,mcrpc_ADT,OS_survival,840.0,845,Mean,0.539,,,,,OS,survival_curve,active,
 PREVAIL,mcrpc_ADT,OS_survival,882.0,845,Mean,0.53,,,,,OS,survival_curve,active,mcrpc-v3,scalar_059
 PREVAIL,mcrpc_ADT,OS_survival,919.2125,845,Mean,0.5,,,,,OS,survival_median,validation,pca-science,R00576
 PREVAIL,mcrpc_ADT,OS_survival,924.0,845,Mean,0.45799999999999996,,,,,OS,survival_curve,active,mcrpc-v3,scalar_060
-PREVAIL,mcrpc_ADT,PSA_PFS_survival,85.225,845,Mean,0.5,,,,,PSA_progression,survival_median,validation,pca-science,R00605
+PREVAIL,mcrpc_ADT,PSA_PF,85.225,845,Mean,0.5,,,,,PSA_progression,survival_median,validation,pca-science,R00605
 PREVAIL,mcrpc_ADT_enza,OS_survival,42.0,872,Mean,0.9940000000000001,,,,,OS,survival_curve,active,mcrpc-v3,scalar_002
 PREVAIL,mcrpc_ADT_enza,OS_survival,84.0,872,Mean,0.9940000000000001,,,,,OS,survival_curve,active,mcrpc-v3,scalar_003
 PREVAIL,mcrpc_ADT_enza,OS_survival,126.0,872,Mean,0.988,,,,,OS,survival_curve,active,mcrpc-v3,scalar_004
@@ -792,4 +792,4 @@ PREVAIL,mcrpc_ADT_enza,OS_survival,882.0,872,Mean,0.583,,,,,OS,survival_curve,ac
 PREVAIL,mcrpc_ADT_enza,OS_survival,924.0,872,Mean,0.565,,,,,OS,survival_curve,active,mcrpc-v3,scalar_023
 PREVAIL,mcrpc_ADT_enza,OS_survival,966.0,872,Mean,0.516,,,,,OS,survival_curve,active,mcrpc-v3,scalar_024
 PREVAIL,mcrpc_ADT_enza,OS_survival,986.175,872,Mean,0.5,,,,,OS,survival_median,validation,pca-science,R00575
-PREVAIL,mcrpc_ADT_enza,PSA_PFS_survival,340.9,872,Mean,0.5,,,,,PSA_progression,survival_median,validation,pca-science,R00604
+PREVAIL,mcrpc_ADT_enza,PSA_PF,340.9,872,Mean,0.5,,,,,PSA_progression,survival_median,validation,pca-science,R00604
