@@ -1,0 +1,46 @@
+# pc-disease-progression-fast: workspace configuration.
+# Settings formerly set in problem.py (_DefineDesign, _DefineSimulatorOptions,
+# _DefineDesignHints). Scientific inventories, pipelines and heuristics live in model/.
+
+[model]
+time_unit = "day"
+# Runtime unit inference does not look up algebraic units (tumor.Total_burden
+# catalyzes intratumoral_androgen_support); unit metadata is kept, enforcement off.
+unit_mode = "disabled"
+
+# Tsitouras 5(4) (torchode), the fastest error-controlled integrator per step the
+# kernel offers: explicit, six RHS evaluations per step, no linear algebra.
+# - log_solve keeps every state positive across burdens spanning many orders of magnitude.
+# - rtol 1e-2 (default 1e-4) trades accuracy for speed; in log space it bounds the
+#   relative error of each state per step. atol stays at the kernel default.
+# - max_steps 5000 (default 300): stages run up to 3744 days, and the step size of an
+#   explicit method is held down by the fastest rate. Androgen_clearance_rate has no
+#   upper bound, so a fast fitted clearance means many small steps.
+[simulator]
+integrator = "tsit5"
+log_solve = true
+rtol = 1e-2
+max_steps = 5000
+
+[simulation]
+pipeline_name = "training"
+
+[prediction]
+pipeline_name = "training"
+
+[metadata]
+title = "pc-disease-progression-fast"
+design_hints = """
+Constraints that automated design revisions must respect. They restate the Agreed principles in the Design Summary as rules, and name the quantities that the implemented pipeline and endpoint transforms depend on.
+
+- Keep the two compartments, `systemic` and `tumor`, and the twelve tumor populations at two locations (local and distant) that cross an androgen-dependent (AdDep), AR-reactivated (ArReact) or AR-indifferent (ArIndiff, AR-bypass) growth phenotype with higher (BindHi) or lower (BindLo) drug-bindable AR availability. AR dependence and AR availability are independent baseline properties.
+- Keep each population's growth phenotype, drug-response mapping and BindHi/BindLo identity fixed. Resistance arises only through differential net growth and competition among populations present at baseline. Do not add phenotype switching, within-clone adaptation, mutation acquisition or local-to-distant dissemination.
+- Do not equate castration resistance with loss of AR or with RIPTAC resistance. Castration-sensitive and castration-resistant labels are readouts or supplied descriptors, not states.
+- JNJ-6143 acts only by promoting the existing intrinsic death rules through `Engagement_BindHi` and `Engagement_BindLo`. Do not add a separate killing reaction, AR depletion or AR antagonism for it.
+- Drug actions modulate existing processes. Keep ADT and abiraterone as InhibitoryDrugClass on the named reactions `systemic_androgen_production` and `intratumoral_androgen_support`; enzalutamide and PD-1/PD-L1 blockade as explicit algebraic actions; and docetaxel and cabazitaxel as DepletingDrugClass with distinct KDs. Do not add multiplicative drug classes.
+- Keep immune involvement minimal and upstream of existing tumor death: one CTL pool and one suppressive pool per location, patient-level recognition and checkpoint brake, and PD-1/PD-L1 blockade that relieves only the checkpoint brake. Add no immune killing reaction and no new tumor identity, and do not make RIPTAC or taxane action depend on immune cells.
+- Survival is a readout, not a state. Keep the bounded, sign-constrained learned `Cancer_hazard_score` over `Total_burden`, `Distant_burden` and the net regrowth rate, all with positive direction, gated by burden.
+- Activity priors follow KB confidence: Low 0.85, Moderate 0.9 and High 0.95 where a KB edge directly supports the reaction; 0.8 where none does; 0.95 for clearance and other sinks except cell death. Every reaction that carries a drug effect keeps a forced gate. Apply the same rules to any new reaction, and never change `relax_D_input` from `False`.
+- Use only the curated prostate cancer knowledge base as biological evidence. Prefer bounds to fixed values, and add no fixed parameters beyond the stated conventions.
+- Preserve these names, model time unit `day` and burden unit `gigacell`, which the pipeline and endpoint transforms use: states `systemic.Androgen` and `systemic.PSA_tumor`; algebraics `tumor.Local_burden`, `tumor.Distant_burden` and `tumor.Total_burden`; drug inputs `ADT`, `Abiraterone` (systemic and tumor), `Enzalutamide`, `Docetaxel`, `Cabazitaxel`, `PD1_blockade` and `JNJ_6143`.
+"""
