@@ -11,16 +11,17 @@ unit_mode = "disabled"
 # Tsitouras 5(4) (torchode), the fastest error-controlled integrator per step the
 # kernel offers: explicit, six RHS evaluations per step, no linear algebra.
 # - log_solve keeps every state positive across burdens spanning many orders of magnitude.
-# - rtol 1e-2 (default 1e-4) trades accuracy for speed; in log space it bounds the
-#   relative error of each state per step. atol stays at the kernel default.
-# - max_steps 5000 (default 300): stages run up to 3744 days, and the step size of an
+# - rtol 1e-4 (kernel default). 1e-2 was tried for speed but gave unusable gradients:
+#   at the 2026-12-02 fit's best checkpoint, one patient's gradient norm was ~1e20 at 1e-2
+#   and ~1e6 at 1e-4, with the same loss and the same evaluation time. atol stays at default.
+# - max_steps 50000 (default 300): stages run up to 3744 days, and the step size of an
 #   explicit method is held down by the fastest rate. Androgen_clearance_rate has no
 #   upper bound, so a fast fitted clearance means many small steps.
 [simulator]
 integrator = "tsit5"
 log_solve = true
-rtol = 1e-2
-max_steps = 5000
+rtol = 1e-4
+max_steps = 50000
 
 [simulation]
 pipeline_name = "training"
